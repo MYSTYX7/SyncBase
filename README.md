@@ -12,6 +12,7 @@ Project management for small startups that connects engineers and product manage
 ## Features
 
 - Sign in with GitHub, Google or an email link
+- Light and dark themes
 - Organizations with team invites and roles: Admin, PM, Engineer, Viewer
 - Public and private repositories through a GitHub App, each with its own board
 - Import of recent commits and pull requests when a repository is connected

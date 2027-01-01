@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Logo from "./logo";
 import { useParams, usePathname } from "next/navigation";
 
 const icons = {
@@ -32,8 +33,7 @@ export default function Shell({ orgId, orgName, repos, children }: {
   return (
     <>
       <header className="top">
-        <i className="logo" />
-        <strong>BuildWise</strong>
+        <Logo />
         <em>/</em>
         <Link href="/" title="Switch organization">{orgName}</Link>
         {repo && (

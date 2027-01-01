@@ -1,21 +1,6 @@
-import { randomUUID } from "crypto";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import ConfirmButton from "@/app/confirm-button";
-import { requireAdmin, requireUser, userDb } from "@/lib/db";
-import { cancelInvite, changeRole, disconnectRepo, invite, removeMember, setAlerts } from "./team";
-
-async function connectRepo(orgId: string, form: FormData) {
-  "use server";
-  await requireAdmin(orgId);
-  const state = randomUUID();
-  const repo = String(form.get("repo")).trim();
-  (await cookies()).set("gh", JSON.stringify({ state, orgId, repo }), {
-    httpOnly: true, sameSite: "lax", maxAge: 600,
-    secure: process.env.NODE_ENV === "production",
-  });
-  redirect(`https://github.com/login/oauth/authorize?client_id=${process.env.GITHUB_CLIENT_ID}&state=${state}`);
-}
+import { requireUser, userDb } from "@/lib/db";
+import { cancelInvite, changeRole, invite, removeMember, setAlerts } from "./team";
 
 const roleOptions = (
   <>
@@ -33,10 +18,9 @@ export default async function Settings({ params, searchParams }: Props) {
   const { m } = await searchParams;
   const user = await requireUser();
   const db = await userDb();
-  const [{ data: members }, { data: invites }, { data: repos }] = await Promise.all([
+  const [{ data: members }, { data: invites }] = await Promise.all([
     db.from("memberships").select().eq("org_id", id).order("email"),
     db.from("invites").select().eq("org_id", id).order("email"),
-    db.from("repositories").select().eq("org_id", id).order("full_name"),
   ]);
   const isAdmin = members?.some((x) => x.user_id === user.id && x.role === "admin");
   const alerts = members?.find((x) => x.user_id === user.id)?.email_alerts;
@@ -115,37 +99,6 @@ export default async function Settings({ params, searchParams }: Props) {
         <button className="ghost">{alerts ? "Turn my email alerts off" : "Turn my email alerts on"}</button>
       </form>
 
-      <h2>Repositories</h2>
-      {!repos?.length && <p className="muted">No repositories connected yet.</p>}
-      <ul className="list">
-        {repos?.map((r) => (
-          <li className="row" key={r.github_id}>
-            <span className="who">{r.full_name}</span>
-            {isAdmin && (
-              <form action={disconnectRepo.bind(null, id, r.github_id)}>
-                <ConfirmButton message={`Disconnect ${r.full_name}? Its commits and pull requests are removed from BuildWise. Features and comments are kept and return if you reconnect.`}>
-                  Disconnect
-                </ConfirmButton>
-              </form>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      {isAdmin && (
-        <>
-          <h2>Connect a repository</h2>
-          <p>
-            1. <a href={`https://github.com/apps/${process.env.GITHUB_APP_SLUG}/installations/new`} target="_blank">
-              Install the GitHub App
-            </a> on the repository. 2. Connect it here:
-          </p>
-          <form action={connectRepo.bind(null, id)} className="toolbar">
-            <label className="field grow"><span>Repository</span><input name="repo" placeholder="owner/repository" required /></label>
-            <button>Connect</button>
-          </form>
-        </>
-      )}
     </>
   );
 }

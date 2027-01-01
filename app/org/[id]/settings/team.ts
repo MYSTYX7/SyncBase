@@ -89,7 +89,8 @@ export async function disconnectRepo(orgId: string, githubId: number) {
   await requireAdmin(orgId);
   const { error } = await adminDb().from("repositories").delete().eq("org_id", orgId).eq("github_id", githubId);
   if (error) throw new Error(error.message);
-  done(orgId, "Repository disconnected.");
+  revalidatePath(`/org/${orgId}`, "layout");
+  redirect(`/org/${orgId}?m=${encodeURIComponent("Repository removed.")}`);
 }
 
 // Each member chooses for themselves.

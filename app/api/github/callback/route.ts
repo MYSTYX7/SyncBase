@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const url = new URL(`/org/${saved.orgId}/settings`, process.env.NEXT_PUBLIC_SITE_URL);
+  const url = new URL(`/org/${saved.orgId}`, process.env.NEXT_PUBLIC_SITE_URL);
   url.searchParams.set("m", message);
   const res = NextResponse.redirect(url);
   res.cookies.delete("gh");

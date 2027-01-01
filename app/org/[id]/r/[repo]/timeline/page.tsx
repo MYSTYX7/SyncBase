@@ -10,11 +10,12 @@ const label = (n: number) =>
 export default async function Timeline({ params }: { params: Promise<{ id: string; repo: string }> }) {
   const { id, repo } = await params;
   const db = await userDb();
-  const [features, prs, commits] = await Promise.all([
+  const [features, prs, commits, milestones] = await Promise.all([
     db.from("features").select().eq("org_id", id).eq("github_id", repo),
     db.from("pull_requests").select("feature_ref, state").eq("org_id", id).eq("github_id", repo),
     db.from("commits").select("feature_ref, committed_at").eq("org_id", id).eq("github_id", repo)
       .order("committed_at", { ascending: false }).limit(1000),
+    db.from("milestones").select().eq("org_id", id).eq("github_id", repo).not("due", "is", null),
   ]);
   if (features.error) throw new Error(features.error.message);
 
@@ -43,8 +44,9 @@ export default async function Timeline({ params }: { params: Promise<{ id: strin
     );
   }
 
-  const from = Math.min(today, ...rows.map((r) => r.start)) - 2;
-  const to = Math.max(from + 28, today + 3, ...rows.map((r) => Math.max(r.end, r.due ?? 0, r.start) + 3));
+  const goals = (milestones.data ?? []).map((m) => ({ id: m.id, title: m.title, on: day(m.due) }));
+  const from = Math.min(today, ...goals.map((g) => g.on), ...rows.map((r) => r.start)) - 2;
+  const to = Math.max(from + 28, today + 3, ...goals.map((g) => g.on + 10), ...rows.map((r) => Math.max(r.end, r.due ?? 0, r.start) + 3));
   const span = to - from;
   const at = (n: number) => `${((n - from) / span) * 100}%`;
   const width = (a: number, b: number) => `${((b - a + 1) / span) * 100}%`;
@@ -70,6 +72,20 @@ export default async function Timeline({ params }: { params: Promise<{ id: strin
               {marks.map((n) => <span key={n} style={{ left: at(n) }}>{label(n)}</span>)}
             </div>
           </div>
+          {goals.length > 0 && (
+            <div className="gantt-row">
+              <div className="name"><strong>Milestones</strong></div>
+              <div className="track">
+                {marks.map((n) => <i key={n} className="grid-line" style={{ left: at(n) }} />)}
+                <i className="now" style={{ left: at(today + 0.5) }} />
+                {goals.map((g) => (
+                  <span className="goal" key={g.id} style={{ left: at(g.on + 0.5) }} title={`${g.title}, due ${label(g.on)}`}>
+                    {g.title}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {rows.map((r) => (
             <div className="gantt-row" key={r.num}>
               <div className="name">

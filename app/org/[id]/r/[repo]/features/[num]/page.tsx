@@ -2,6 +2,8 @@ import TimeAgo from "@/app/time-ago";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { adminDb, userDb } from "@/lib/db";
+import { after } from "next/server";
+import { alertTeam } from "@/lib/mail";
 import ConfirmButton from "@/app/confirm-button";
 import { hasRole } from "@/lib/roles";
 import { createComment, createIssue, repoToken } from "@/lib/github";
@@ -37,7 +39,14 @@ async function toggleDone(orgId: string, repo: string, num: number, done: boolea
 async function savePlan(orgId: string, repo: string, num: number, form: FormData) {
   "use server";
   if (!(await hasRole(orgId, ["admin", "pm"])).ok) throw new Error("Admins and PMs only");
+  const milestone = Number(form.get("milestone")) || null;
+  if (milestone) {
+    const { data } = await adminDb().from("milestones").select("id")
+      .eq("org_id", orgId).eq("github_id", repo).eq("id", milestone).maybeSingle();
+    if (!data) throw new Error("Unknown milestone");
+  }
   const { error } = await adminDb().from("features").update({
+    milestone_id: milestone,
     title: String(form.get("title")).trim(),
     description: String(form.get("description")).trim(),
     priority: String(form.get("priority")),
@@ -83,6 +92,7 @@ async function addComment(orgId: string, repo: string, num: number, form: FormDa
     if (e) throw new Error(e.message);
     await adminDb().from("events").insert({
       org_id: orgId, github_id: Number(repo), key: `rework-${Date.now()}`, feature_num: num,
+      actor: user.email,
       message: `${user.email?.split("@")[0]} requested changes`,
     });
   }
@@ -94,9 +104,16 @@ async function addComment(orgId: string, repo: string, num: number, form: FormDa
   if (!rework) {
     await adminDb().from("events").insert({
       org_id: orgId, github_id: Number(repo), key: `note-${Date.now()}`, feature_num: num,
+      actor: user.email,
       message: `${user.email?.split("@")[0]} commented: ${body.slice(0, 120)}`,
     });
   }
+  // Sent after the page has responded, so commenting stays quick.
+  after(() => alertTeam({
+    orgId, repo, num, actor: user.email, rework,
+    message: `${user.email?.split("@")[0]} ${rework ? "requested changes" : "commented"}: ${
+      body.replace(/^Changes requested: /, "").slice(0, 500)}`,
+  }));
   const path = `/org/${orgId}/r/${repo}/features/${num}`;
   let failed = false;
   try {
@@ -124,6 +141,7 @@ export default async function Feature({ params, searchParams }: Props) {
   if (!f) notFound();
   const ref = `F-${n}`;
   const { data: members } = await db.from("memberships").select("email").eq("org_id", id);
+  const { data: milestones } = await db.from("milestones").select().eq("org_id", id).eq("github_id", repo).order("id");
   const [{ ok }, { ok: canClose }, prs, commits, comments] = await Promise.all([
     hasRole(id, writers),
     hasRole(id, ["admin", "pm"]),
@@ -143,7 +161,7 @@ export default async function Feature({ params, searchParams }: Props) {
       {f.rework && <p className="warn">Changes requested. Waiting for an updated pull request.</p>}
       {canClose && (
         <form action={savePlan.bind(null, id, repo, n)} className="card"
-          key={[f.title, f.description, f.priority, f.owner, f.start, f.due].join("|")}>
+          key={[f.title, f.description, f.priority, f.owner, f.start, f.due, f.milestone_id].join("|")}>
           <input name="title" defaultValue={f.title} maxLength={120} required />{" "}
           <select name="priority" defaultValue={f.priority}>
             <option value="low">Low</option>
@@ -153,6 +171,10 @@ export default async function Feature({ params, searchParams }: Props) {
           <select name="owner" defaultValue={f.owner ?? ""}>
             <option value="">No owner</option>
             {members?.map((x) => <option key={x.email}>{x.email}</option>)}
+          </select>{" "}
+          <select name="milestone" defaultValue={f.milestone_id ?? ""} aria-label="Milestone">
+            <option value="">No milestone</option>
+            {milestones?.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
           </select>{" "}
           <label className="inline">Start <input name="start" type="date" defaultValue={f.start ?? ""} /></label>{" "}
           <label className="inline">Due <input name="due" type="date" defaultValue={f.due ?? ""} /></label>

@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import Logo from "./logo";
+import { useEffect, useState } from "react";
+import { unread } from "./unread";
 import { useParams, usePathname } from "next/navigation";
 
 const icons = {
@@ -8,6 +10,7 @@ const icons = {
   overview: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   updates: "M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
   features: "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
+  milestones: "M5 21V4m0 0h12l-2.5 4L17 12H5",
   timeline: "M4 6h9M8 12h11M5 18h7",
   pulls: "M6 8v8M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 0V9a3 3 0 0 0-3-3h-3m0 0 3-3m-3 3 3 3",
   settings: "M4 6h10m4 0h2M4 12h2m4 0h10M4 18h12m4 0h0M16 4v4M8 10v4M18 16v4",
@@ -20,13 +23,26 @@ export default function Shell({ orgId, orgName, repos, children }: {
   const { repo } = useParams<{ repo?: string }>();
   const org = `/org/${orgId}`;
   const base = `${org}/r/${repo}`;
+  const [counts, setCounts] = useState<Record<string, number>>({});
 
-  const item = (href: string, icon: keyof typeof icons, label: string, exact = false) => {
+  // Refresh on every page change and once a minute. Opening Updates marks them read.
+  useEffect(() => {
+    let current = true;
+    const load = (mark?: string) => unread(orgId, mark).then((c) => current && setCounts(c)).catch(() => {});
+    load(path.endsWith("/updates") ? repo : undefined);
+    const timer = setInterval(() => document.hidden || load(), 60000);
+    return () => { current = false; clearInterval(timer); };
+  }, [orgId, path, repo]);
+  const badge = (n: number) => n > 0 && <b className="badge" aria-label={`${n} unread`}>{n > 99 ? "99+" : n}</b>;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+
+  const item = (href: string, icon: keyof typeof icons, label: string, exact = false, count = 0) => {
     const active = path === href || (!exact && path.startsWith(href + "/"));
     return (
       <Link href={href} title={label} className={active ? "active" : ""}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[icon]} /></svg>
         <span>{label}</span>
+        {badge(count)}
       </Link>
     );
   };
@@ -45,13 +61,14 @@ export default function Shell({ orgId, orgName, repos, children }: {
         )}
       </header>
       <nav className="rail">
-        {item(org, "repos", "Repositories", true)}
+        {item(org, "repos", "Repositories", true, total)}
         {repo && (
           <>
             <hr />
             {item(base, "overview", "Overview", true)}
-            {item(`${base}/updates`, "updates", "Updates")}
+            {item(`${base}/updates`, "updates", "Updates", false, counts[repo] ?? 0)}
             {item(`${base}/features`, "features", "Features")}
+            {item(`${base}/milestones`, "milestones", "Milestones")}
             {item(`${base}/timeline`, "timeline", "Timeline")}
             {item(`${base}/pulls`, "pulls", "Pull requests")}
           </>

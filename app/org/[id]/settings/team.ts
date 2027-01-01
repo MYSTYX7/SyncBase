@@ -1,7 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { adminDb, requireAdmin } from "@/lib/db";
+import { after } from "next/server";
+import { adminDb, requireAdmin, requireUser } from "@/lib/db";
+import { sendMail } from "@/lib/mail";
 
 const roles = ["admin", "pm", "engineer", "viewer"];
 
@@ -31,7 +33,16 @@ export async function invite(orgId: string, form: FormData) {
   }
   const { error } = await db.from("invites").upsert({ org_id: orgId, email, role });
   if (error) throw new Error(error.message);
-  done(orgId, `Invited ${email}. Send them the app link; they must sign in with this email.`);
+  const { data: org } = await db.from("organizations").select("name").eq("id", orgId).single();
+  after(() => sendMail(
+    [email],
+    `You are invited to ${org?.name} on BuildWise`,
+    `You have been invited to join ${org?.name} as ${role}.\n\n` +
+      `Sign in with this email address (${email}):\n${process.env.NEXT_PUBLIC_SITE_URL}/login`,
+  ));
+  done(orgId, process.env.SMTP_PASS
+    ? `Invited ${email}. An email is on its way.`
+    : `Invited ${email}. Send them the app link; they must sign in with this email.`);
 }
 
 export async function cancelInvite(orgId: string, email: string) {
@@ -79,4 +90,13 @@ export async function disconnectRepo(orgId: string, githubId: number) {
   const { error } = await adminDb().from("repositories").delete().eq("org_id", orgId).eq("github_id", githubId);
   if (error) throw new Error(error.message);
   done(orgId, "Repository disconnected.");
+}
+
+// Each member chooses for themselves.
+export async function setAlerts(orgId: string, on: boolean) {
+  const user = await requireUser();
+  const { error } = await adminDb().from("memberships").update({ email_alerts: on })
+    .eq("org_id", orgId).eq("user_id", user.id);
+  if (error) throw new Error(error.message);
+  done(orgId, on ? "Email alerts are on." : "Email alerts are off.");
 }

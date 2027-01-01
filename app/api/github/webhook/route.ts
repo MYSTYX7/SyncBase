@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { adminDb } from "@/lib/db";
 import { featureRef } from "@/lib/feature-ref";
+import { alertTeam } from "@/lib/mail";
+import { after } from "next/server";
 
 function signed(body: string, header: string | null) {
   const secret = process.env.GITHUB_WEBHOOK_SECRET;
@@ -39,11 +41,15 @@ export async function POST(req: Request) {
 
   for (const { org_id, github_id } of links ?? []) {
     // The key stops a redelivered webhook from adding the same update twice.
-    const note = async (key: string, num: number | null, message: string) =>
-      check(await db.from("events").upsert(
+    // Only a newly added row is returned, so a redelivery sends no second email.
+    const note = async (key: string, num: number | null, message: string) => {
+      const added = await db.from("events").upsert(
         { org_id, github_id, key, feature_num: num, message },
         { onConflict: "org_id,github_id,key", ignoreDuplicates: true },
-      ));
+      ).select("key");
+      check(added);
+      if (added.data?.length) after(() => alertTeam({ orgId: org_id, repo: github_id, num, message }));
+    };
     if (event === "push" && p.ref.startsWith("refs/heads/") && p.commits.length) {
       const branch = p.ref.slice("refs/heads/".length);
       check(await db.from("commits").upsert(

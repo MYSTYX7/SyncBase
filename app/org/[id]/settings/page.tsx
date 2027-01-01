@@ -100,10 +100,12 @@ export default async function Settings({ params, searchParams }: Props) {
       )}
 
       {isAdmin && (
-        <form action={invite.bind(null, id)}>
-          <input name="email" type="email" placeholder="teammate@company.com" required />{" "}
-          <select name="role" defaultValue="engineer">{roleOptions}</select>{" "}
-          <button>Invite</button>
+        <form action={invite.bind(null, id)} className="toolbar">
+          <label className="field grow"><span>Invite by email</span>
+            <input name="email" type="email" placeholder="teammate@company.com" required />
+          </label>
+          <label className="field"><span>Role</span><select name="role" defaultValue="engineer">{roleOptions}</select></label>
+          <button>Send invite</button>
         </form>
       )}
 
@@ -138,8 +140,8 @@ export default async function Settings({ params, searchParams }: Props) {
               Install the GitHub App
             </a> on the repository. 2. Connect it here:
           </p>
-          <form action={connectRepo.bind(null, id)}>
-            <input name="repo" placeholder="owner/repository" required />{" "}
+          <form action={connectRepo.bind(null, id)} className="toolbar">
+            <label className="field grow"><span>Repository</span><input name="repo" placeholder="owner/repository" required /></label>
             <button>Connect</button>
           </form>
         </>

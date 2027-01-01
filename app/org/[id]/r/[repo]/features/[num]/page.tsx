@@ -1,3 +1,7 @@
+import Link from "next/link";
+import DateField from "@/app/date-field";
+import { loadWork, priorities, types } from "@/lib/work";
+import { addBlocker, addSubtask, removeBlocker, removeSubtask, setSubtask } from "./parts";
 import TimeAgo from "@/app/time-ago";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -45,7 +49,17 @@ async function savePlan(orgId: string, repo: string, num: number, form: FormData
       .eq("org_id", orgId).eq("github_id", repo).eq("id", milestone).maybeSingle();
     if (!data) throw new Error("Unknown milestone");
   }
+  const sprint = Number(form.get("sprint")) || null;
+  if (sprint) {
+    const { data } = await adminDb().from("sprints").select("id")
+      .eq("org_id", orgId).eq("github_id", repo).eq("id", sprint).maybeSingle();
+    if (!data) throw new Error("Unknown sprint");
+  }
+  const points = String(form.get("points") ?? "").trim();
   const { error } = await adminDb().from("features").update({
+    sprint_id: sprint,
+    points: points ? Number(points) : null,
+    type: String(form.get("type")),
     milestone_id: milestone,
     title: String(form.get("title")).trim(),
     description: String(form.get("description")).trim(),
@@ -151,53 +165,104 @@ export default async function Feature({ params, searchParams }: Props) {
     db.from("comments").select().eq("org_id", id).eq("feature_num", n).order("created_at"),
   ]);
 
+  const [work, { data: subtasks }, { data: deps }, { data: sprints }] = await Promise.all([
+    loadWork(id, repo),
+    db.from("subtasks").select().eq("org_id", id).eq("feature_num", n).order("id"),
+    db.from("dependencies").select().eq("org_id", id).eq("feature_num", n),
+    db.from("sprints").select("id, name, state").eq("org_id", id).eq("github_id", repo).order("start"),
+  ]);
+  const item = work.find((x) => x.num === n)!;
+  const blockers = work.filter((x) => deps?.some((d) => d.blocker_num === x.num));
+  const candidates = work.filter((x) => x.num !== n && !blockers.includes(x));
+  const complete = subtasks?.filter((x) => x.done).length ?? 0;
+
   const isTodo = !f.done && !f.rework && !prs.data?.length && !commits.data?.length;
 
   return (
     <>
-      <h1><span className="tag ref">{ref}</span>{f.title}</h1>
-      <p>{f.description}</p>
-      <p>{m}</p>
+      <Link className="back" href={`/org/${id}/r/${repo}/features`}>← Board</Link>
+      <header className="page-head">
+        <div>
+          <h1><span className="tag ref">{ref}</span>{f.title}</h1>
+          <p className="meta">
+            <span className={`tag type-${f.type}`}>{types[f.type as keyof typeof types]}</span>
+            <span className="tag">{item.status}</span>
+            <span className="muted">Put {ref} in the branch name or commit message.</span>
+          </p>
+        </div>
+        {canClose && (
+          <form action={toggleDone.bind(null, id, repo, n, !f.done)}>
+            <button className="ghost">{f.done ? "Undo mark as done" : "Mark as done"}</button>
+          </form>
+        )}
+      </header>
+      {m && <p className="notice" role="status">{m}</p>}
       {f.rework && <p className="warn">Changes requested. Waiting for an updated pull request.</p>}
-      {canClose && (
-        <form action={savePlan.bind(null, id, repo, n)} className="card"
-          key={[f.title, f.description, f.priority, f.owner, f.start, f.due, f.milestone_id].join("|")}>
-          <input name="title" defaultValue={f.title} maxLength={120} required />{" "}
-          <select name="priority" defaultValue={f.priority}>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-          </select>{" "}
-          <select name="owner" defaultValue={f.owner ?? ""}>
-            <option value="">No owner</option>
-            {members?.map((x) => <option key={x.email}>{x.email}</option>)}
-          </select>{" "}
-          <select name="milestone" defaultValue={f.milestone_id ?? ""} aria-label="Milestone">
-            <option value="">No milestone</option>
-            {milestones?.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-          </select>{" "}
-          <label className="inline">Start <input name="start" type="date" defaultValue={f.start ?? ""} /></label>{" "}
-          <label className="inline">Due <input name="due" type="date" defaultValue={f.due ?? ""} /></label>
-          <textarea name="description" rows={2} defaultValue={f.description} placeholder="What should it do?" />
-          <button>Save</button>
-        </form>
-      )}
-      {canClose && (
-        <form action={toggleDone.bind(null, id, repo, n, !f.done)}>
-          <button className="ghost">{f.done ? "Undo mark as done" : "Mark as done"}</button>
-        </form>
-      )}
-      <p className="muted">Engineers: put {ref} in the branch name or commit message.</p>
 
-      {canClose && isTodo && (
-        <form action={deleteFeature.bind(null, id, repo, n)}>
-          <ConfirmButton message={`Delete ${ref} and its discussion? This cannot be undone.`}>
-            Delete feature
-          </ConfirmButton>
-        </form>
-      )}
+      <div className="detail">
+        <div>
+          <section className="panel">
+            <h2>Description</h2>
+            <p className="pre">{f.description || <span className="muted">No description yet.</span>}</p>
+          </section>
 
-      <h2>Pull requests</h2>
+          <section className="panel">
+            <h2>Subtasks<span className="count">{complete}/{subtasks?.length ?? 0}</span></h2>
+            {!!subtasks?.length && <progress max={subtasks.length} value={complete} aria-label="Subtask progress" />}
+            <ul className="rows">
+              {subtasks?.map((t) => (
+                <li key={t.id}>
+                  {ok ? (
+                    <form action={setSubtask.bind(null, id, repo, n, t.id, !t.done)}>
+                      <button className={`check${t.done ? " on" : ""}`} aria-label={`${t.done ? "Reopen" : "Complete"} ${t.title}`}>✓</button>
+                    </form>
+                  ) : <span className={`check${t.done ? " on" : ""}`}>✓</span>}
+                  <span className={t.done ? "who struck" : "who"}>{t.title}</span>
+                  {ok && (
+                    <form action={removeSubtask.bind(null, id, repo, n, t.id)}><button className="link">Remove</button></form>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {ok && (
+              <form action={addSubtask.bind(null, id, repo, n)} className="toolbar">
+                <label className="field grow"><span>New subtask</span>
+                  <input name="title" maxLength={160} placeholder="A small step towards finishing this" required />
+                </label>
+                <button className="ghost">Add</button>
+              </form>
+            )}
+          </section>
+
+          <section className="panel">
+            <h2>Blocked by</h2>
+            {!blockers.length && <p className="muted">Nothing is blocking this item.</p>}
+            <ul className="rows">
+              {blockers.map((b) => (
+                <li key={b.num}>
+                  <Link className="tag ref" href={`/org/${id}/r/${repo}/features/${b.num}`}>{b.ref}</Link>
+                  <span className={b.status === "Done" ? "who struck" : "who"}>{b.title}</span>
+                  <span className="muted">{b.status}</span>
+                  {ok && <form action={removeBlocker.bind(null, id, repo, n, b.num)}><button className="link">Remove</button></form>}
+                </li>
+              ))}
+            </ul>
+            {ok && candidates.length > 0 && (
+              <form action={addBlocker.bind(null, id, repo, n)} className="toolbar">
+                <label className="field grow"><span>Add a blocking item</span>
+                  <select name="blocker" required defaultValue="">
+                    <option value="" disabled>Choose a work item</option>
+                    {candidates.map((c) => <option key={c.num} value={c.num}>{c.ref} {c.title}</option>)}
+                  </select>
+                </label>
+                <button className="ghost">Add</button>
+              </form>
+            )}
+          </section>
+
+          <section className="panel">
+            <h2>Pull requests</h2>
+            {!prs.data?.length && <p className="muted">No pull requests yet.</p>}
       <ul className="list">
         {prs.data?.map((p) => (
           <li key={`${p.github_id}-${p.number}`}>
@@ -206,8 +271,11 @@ export default async function Feature({ params, searchParams }: Props) {
           </li>
         ))}
       </ul>
+          </section>
 
-      <h2>Commits</h2>
+          <section className="panel">
+            <h2>Commits</h2>
+            {!commits.data?.length && <p className="muted">No commits yet.</p>}
       <ul className="list">
         {commits.data?.map((c) => (
           <li key={c.github_id + c.sha}>
@@ -215,8 +283,10 @@ export default async function Feature({ params, searchParams }: Props) {
           </li>
         ))}
       </ul>
+          </section>
 
-      <h2>Discussion</h2>
+          <section className="panel">
+            <h2>Discussion</h2>
       <p className="muted">Comments are also posted to GitHub.</p>
       <ul className="list">
         {comments.data?.map((c) => (
@@ -231,11 +301,82 @@ export default async function Feature({ params, searchParams }: Props) {
       </ul>
       {ok && (
         <form action={addComment.bind(null, id, repo, n)}>
-          <textarea name="body" rows={3} maxLength={4000} placeholder="Share feedback or suggest a change" required />
-          <button>Comment</button>{" "}
-          {canClose && <button className="ghost" name="intent" value="rework">Request changes</button>}
+          <label className="field"><span>Add a comment</span>
+            <textarea name="body" rows={3} maxLength={4000} placeholder="Share feedback or suggest a change" required />
+          </label>
+          <div className="actions">
+            <button>Comment</button>
+            {canClose && <button className="ghost" name="intent" value="rework">Request changes</button>}
+          </div>
         </form>
       )}
+          </section>
+        </div>
+
+        <aside>
+          {canClose ? (
+            <form action={savePlan.bind(null, id, repo, n)} className="panel side"
+              key={[f.title, f.description, f.type, f.priority, f.owner, f.points, f.sprint_id, f.start, f.due, f.milestone_id].join("|")}>
+              <h2>Details</h2>
+              <label className="field"><span>Title</span><input name="title" defaultValue={f.title} maxLength={120} required /></label>
+              <label className="field"><span>Description</span><textarea name="description" rows={4} defaultValue={f.description} /></label>
+              <div className="pair">
+                <label className="field"><span>Type</span>
+                  <select name="type" defaultValue={f.type}>
+                    {Object.entries(types).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                  </select>
+                </label>
+                <label className="field"><span>Priority</span>
+                  <select name="priority" defaultValue={f.priority}>
+                    {Object.entries(priorities).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                  </select>
+                </label>
+              </div>
+              <label className="field"><span>Owner</span>
+                <select name="owner" defaultValue={f.owner ?? ""}>
+                  <option value="">No owner</option>
+                  {members?.map((x) => <option key={x.email}>{x.email}</option>)}
+                </select>
+              </label>
+              <div className="pair">
+                <label className="field"><span>Story points</span>
+                  <input name="points" type="number" min={0} max={100} defaultValue={f.points ?? ""} placeholder="None" />
+                </label>
+                <label className="field"><span>Sprint</span>
+                  <select name="sprint" defaultValue={f.sprint_id ?? ""}>
+                    <option value="">Backlog</option>
+                    {sprints?.filter((x) => x.state !== "closed" || x.id === f.sprint_id)
+                      .map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                </label>
+              </div>
+              <label className="field"><span>Milestone</span>
+                <select name="milestone" defaultValue={f.milestone_id ?? ""}>
+                  <option value="">No milestone</option>
+                  {milestones?.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+                </select>
+              </label>
+              <div className="pair">
+                <DateField name="start" label="Start date" defaultValue={f.start ?? ""} />
+                <DateField name="due" label="Due date" defaultValue={f.due ?? ""} />
+              </div>
+              <button>Save changes</button>
+            </form>
+          ) : (
+            <div className="panel">
+              <h2>Details</h2>
+              <p className="muted">Owner: {f.owner ?? "none"}<br />Priority: {f.priority}<br />Due: {f.due ?? "not set"}</p>
+            </div>
+          )}
+          {canClose && isTodo && (
+            <form action={deleteFeature.bind(null, id, repo, n)}>
+              <ConfirmButton message={`Delete ${ref} and its discussion? This cannot be undone.`}>
+                Delete item
+              </ConfirmButton>
+            </form>
+          )}
+        </aside>
+      </div>
     </>
   );
 }

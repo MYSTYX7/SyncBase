@@ -37,8 +37,8 @@ export default async function Home() {
       <h1>Your organizations</h1>
       <ul>{orgs?.map((o) => <li key={o.id}><Link href={`/org/${o.id}`}>{o.name}</Link></li>)}</ul>
       <form action={createOrg}>
-        <input name="name" placeholder="Organization name" maxLength={80} required />{" "}
-        <button>Create</button>
+        <label className="field"><span>Organization name</span><input name="name" placeholder="Acme Labs" maxLength={80} required /></label>
+        <button>Create organization</button>
       </form>
     </main>
   );

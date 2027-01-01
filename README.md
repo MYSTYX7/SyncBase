@@ -14,6 +14,9 @@ Project management for small startups that connects engineers and product manage
 - Sign in with GitHub, Google or an email link
 - Light and dark themes
 - Team management: change roles, remove members, cancel invites, disconnect repositories
+- Work types (feature, bug, task), story points, subtasks and dependencies
+- Search and filters on the board
+- Sprints, burndown, velocity and other reports
 - Unread badges, email alerts and invitation emails
 - Milestones with progress, shown on the timeline
 - Timeline of each repository's features, with start and due dates
@@ -33,6 +36,4 @@ Project management for small startups that connects engineers and product manage
 
 ## Roadmap
 
-- [ ] Work types, subtasks, search and filters
-- [ ] Sprints, dependencies and reports
 - [ ] Windows desktop app

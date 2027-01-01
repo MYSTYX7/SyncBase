@@ -11,6 +11,8 @@ const icons = {
   updates: "M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
   features: "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
   milestones: "M5 21V4m0 0h12l-2.5 4L17 12H5",
+  sprints: "M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4",
+  reports: "M4 20V4m0 16h16M8 16v-4m4 4V8m4 8v-6",
   timeline: "M4 6h9M8 12h11M5 18h7",
   pulls: "M6 8v8M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 0V9a3 3 0 0 0-3-3h-3m0 0 3-3m-3 3 3 3",
   settings: "M4 6h10m4 0h2M4 12h2m4 0h10M4 18h12m4 0h0M16 4v4M8 10v4M18 16v4",
@@ -67,9 +69,11 @@ export default function Shell({ orgId, orgName, repos, children }: {
             <hr />
             {item(base, "overview", "Overview", true)}
             {item(`${base}/updates`, "updates", "Updates", false, counts[repo] ?? 0)}
-            {item(`${base}/features`, "features", "Features")}
+            {item(`${base}/features`, "features", "Board")}
+            {item(`${base}/sprints`, "sprints", "Sprints")}
             {item(`${base}/milestones`, "milestones", "Milestones")}
             {item(`${base}/timeline`, "timeline", "Timeline")}
+            {item(`${base}/reports`, "reports", "Reports")}
             {item(`${base}/pulls`, "pulls", "Pull requests")}
           </>
         )}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import ConfirmButton from "@/app/confirm-button";
+import DateField from "@/app/date-field";
 import { adminDb, userDb } from "@/lib/db";
 import { dateIn, featureStatus } from "@/lib/feature-status";
 import { hasRole } from "@/lib/roles";
@@ -52,10 +53,12 @@ export default async function Milestones({ params }: { params: Promise<{ id: str
     <>
       <h1>Milestones</h1>
       {ok && (
-        <form action={createMilestone.bind(null, id, repo)}>
-          <input name="title" placeholder="Milestone, such as Beta launch" maxLength={80} required />{" "}
-          <label className="inline">Due <input name="due" type="date" /></label>{" "}
-          <button>Add</button>
+        <form action={createMilestone.bind(null, id, repo)} className="panel toolbar">
+          <label className="field grow"><span>Milestone name</span>
+            <input name="title" placeholder="Beta launch" maxLength={80} required />
+          </label>
+          <DateField name="due" label="Due date" />
+          <button>Add milestone</button>
         </form>
       )}
       {!milestones.data?.length && (

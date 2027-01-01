@@ -1,0 +1,42 @@
+import { userDb } from "@/lib/db";
+import { dateIn, featureStatus } from "@/lib/feature-status";
+
+export const types = { feature: "Feature", bug: "Bug", task: "Task" } as const;
+export const priorities = { low: "Low", medium: "Medium", high: "High" } as const;
+export const statuses = ["To do", "In progress", "In review", "Done"];
+
+// Every work item of a repository with its status, finish date and open blockers.
+export async function loadWork(orgId: string, repo: string) {
+  const db = await userDb();
+  const [features, prs, commits, deps, subtasks] = await Promise.all([
+    db.from("features").select().eq("org_id", orgId).eq("github_id", repo).order("num"),
+    db.from("pull_requests").select("feature_ref, state").eq("org_id", orgId).eq("github_id", repo),
+    db.from("commits").select("feature_ref, committed_at").eq("org_id", orgId).eq("github_id", repo)
+      .order("committed_at", { ascending: false }).limit(1000),
+    db.from("dependencies").select().eq("org_id", orgId),
+    db.from("subtasks").select("feature_num, done").eq("org_id", orgId),
+  ]);
+  if (features.error) throw new Error(features.error.message);
+
+  const today = dateIn(new Date());
+  const items = (features.data ?? []).map((f) => {
+    const ref = `F-${f.num}`;
+    const states = (prs.data ?? []).filter((p) => p.feature_ref === ref).map((p) => p.state);
+    const last: string | undefined = commits.data?.find((c) => c.feature_ref === ref)?.committed_at;
+    const status = featureStatus(f, states, !!last);
+    const done = status === "Done";
+    const parts = (subtasks.data ?? []).filter((s) => s.feature_num === f.num);
+    return {
+      ...f, ref, status,
+      finished: done ? dateIn((f.done && f.done_at) || last || f.created_at) : null,
+      stale: !done && !!last && Date.now() - Date.parse(last) > 3 * 86400000,
+      overdue: !done && !!f.due && f.due < today,
+      parts: parts.length, partsDone: parts.filter((s) => s.done).length,
+    };
+  });
+  return items.map((f) => ({
+    ...f,
+    blockers: (deps.data ?? []).filter((d) => d.feature_num === f.num)
+      .flatMap((d) => items.filter((x) => x.num === d.blocker_num && x.status !== "Done").map((x) => x.ref)),
+  }));
+}

@@ -3,6 +3,8 @@ import Link from "next/link";
 import Logo from "./logo";
 import { useEffect, useState } from "react";
 import { unread } from "./unread";
+import { signOut } from "./actions";
+import SubmitButton from "./submit-button";
 import { useParams, usePathname } from "next/navigation";
 
 const icons = {
@@ -41,7 +43,7 @@ export default function Shell({ orgId, orgName, repos, children }: {
   const item = (href: string, icon: keyof typeof icons, label: string, exact = false, count = 0) => {
     const active = path === href || (!exact && path.startsWith(href + "/"));
     return (
-      <Link href={href} title={label} className={active ? "active" : ""}>
+      <Link href={href} className={active ? "active" : ""}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[icon]} /></svg>
         <span>{label}</span>
         {badge(count)}
@@ -52,7 +54,7 @@ export default function Shell({ orgId, orgName, repos, children }: {
   return (
     <>
       <header className="top">
-        <Logo />
+        <Link href={org} aria-label="BuildWise home"><Logo /></Link>
         <em>/</em>
         <Link href="/" title="Switch organization">{orgName}</Link>
         {repo && (
@@ -61,6 +63,7 @@ export default function Shell({ orgId, orgName, repos, children }: {
             <Link href={base}>{repos.find((r) => r.id === repo)?.name}</Link>
           </>
         )}
+        <form action={signOut} className="signout"><SubmitButton className="ghost">Sign out</SubmitButton></form>
       </header>
       <nav className="rail">
         {item(org, "repos", "Repositories", true, total)}

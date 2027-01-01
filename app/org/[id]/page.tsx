@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import ConfirmButton from "@/app/confirm-button";
 import RepoMenu from "@/app/repo-menu";
+import ConnectRepo from "@/app/connect-repo";
 import { requireAdmin, userDb } from "@/lib/db";
 import { hasRole } from "@/lib/roles";
 import { disconnectRepo } from "./settings/team";
@@ -38,10 +39,12 @@ export default async function Repos({ params, searchParams }: Props) {
           <h1>Repositories</h1>
           <p className="muted">{repos?.length ?? 0} connected</p>
         </div>
+        {isAdmin && (
+          <ConnectRepo action={connectRepo.bind(null, id)}
+            appUrl={`https://github.com/apps/${process.env.GITHUB_APP_SLUG}/installations/new`} />
+        )}
       </header>
       {m && <p className="notice" role="status">{m}</p>}
-      <div className={isAdmin ? "repo-layout" : undefined}>
-        <div>
           {!repos?.length && (
             <p className="muted empty">
               {isAdmin ? "No repositories yet. Connect your first one." : "No repositories yet. Ask an admin to connect one."}
@@ -66,27 +69,6 @@ export default async function Repos({ params, searchParams }: Props) {
               </div>
             ))}
           </div>
-        </div>
-
-        {isAdmin && (
-          <aside className="panel">
-            <h2>Connect repository</h2>
-            <p className="muted">
-              First{" "}
-              <a href={`https://github.com/apps/${process.env.GITHUB_APP_SLUG}/installations/new`} target="_blank">
-                install the GitHub App
-              </a>{" "}
-              on it.
-            </p>
-            <form action={connectRepo.bind(null, id)}>
-              <label className="field"><span>Repository</span>
-                <input name="repo" placeholder="owner/repository" required />
-              </label>
-              <button className="block">Connect</button>
-            </form>
-          </aside>
-        )}
-      </div>
     </>
   );
 }

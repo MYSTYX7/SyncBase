@@ -1,3 +1,4 @@
+import SubmitButton from "@/app/submit-button";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import FilterForm from "@/app/filter-form";
@@ -80,7 +81,7 @@ export default async function Board({ params, searchParams }: Props) {
             <label className="field full"><span>Description</span>
               <textarea name="description" rows={3} placeholder="What should it do?" />
             </label>
-            <div className="full"><button>Create item</button></div>
+            <div className="full"><SubmitButton>Create item</SubmitButton></div>
           </form>
         </details>
       )}

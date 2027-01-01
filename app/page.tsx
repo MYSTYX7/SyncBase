@@ -1,4 +1,7 @@
 import Link from "next/link";
+import Logo from "./logo";
+import { signOut } from "./actions";
+import SubmitButton from "./submit-button";
 import { redirect } from "next/navigation";
 import { adminDb, requireUser, userDb } from "@/lib/db";
 
@@ -34,12 +37,14 @@ export default async function Home() {
   const { data: orgs } = await (await userDb()).from("organizations").select();
   return (
     <main className="plain">
+      <Logo />
       <h1>Your organizations</h1>
       <ul>{orgs?.map((o) => <li key={o.id}><Link href={`/org/${o.id}`}>{o.name}</Link></li>)}</ul>
       <form action={createOrg}>
         <label className="field"><span>Organization name</span><input name="name" placeholder="Acme Labs" maxLength={80} required /></label>
-        <button>Create organization</button>
+        <SubmitButton>Create organization</SubmitButton>
       </form>
+      <form action={signOut}><button className="link">Sign out ({user.email})</button></form>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import SubmitButton from "@/app/submit-button";
 import ConfirmButton from "@/app/confirm-button";
 import { requireUser, userDb } from "@/lib/db";
 import { cancelInvite, changeRole, invite, removeMember, setAlerts } from "./team";
@@ -89,7 +90,7 @@ export default async function Settings({ params, searchParams }: Props) {
             <input name="email" type="email" placeholder="teammate@company.com" required />
           </label>
           <label className="field"><span>Role</span><select name="role" defaultValue="engineer">{roleOptions}</select></label>
-          <button>Send invite</button>
+          <SubmitButton>Send invite</SubmitButton>
         </form>
       )}
 

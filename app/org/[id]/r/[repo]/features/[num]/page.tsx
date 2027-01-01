@@ -1,3 +1,4 @@
+import SubmitButton from "@/app/submit-button";
 import Link from "next/link";
 import DateField from "@/app/date-field";
 import { loadWork, priorities, types } from "@/lib/work";
@@ -305,8 +306,8 @@ export default async function Feature({ params, searchParams }: Props) {
             <textarea name="body" rows={3} maxLength={4000} placeholder="Share feedback or suggest a change" required />
           </label>
           <div className="actions">
-            <button>Comment</button>
-            {canClose && <button className="ghost" name="intent" value="rework">Request changes</button>}
+            <SubmitButton>Comment</SubmitButton>
+            {canClose && <SubmitButton className="ghost" name="intent" value="rework">Request changes</SubmitButton>}
           </div>
         </form>
       )}
@@ -360,7 +361,7 @@ export default async function Feature({ params, searchParams }: Props) {
                 <DateField name="start" label="Start date" defaultValue={f.start ?? ""} />
                 <DateField name="due" label="Due date" defaultValue={f.due ?? ""} />
               </div>
-              <button>Save changes</button>
+              <SubmitButton>Save changes</SubmitButton>
             </form>
           ) : (
             <div className="panel">

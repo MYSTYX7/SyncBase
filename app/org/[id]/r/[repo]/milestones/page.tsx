@@ -1,3 +1,4 @@
+import SubmitButton from "@/app/submit-button";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import ConfirmButton from "@/app/confirm-button";
@@ -58,7 +59,7 @@ export default async function Milestones({ params }: { params: Promise<{ id: str
             <input name="title" placeholder="Beta launch" maxLength={80} required />
           </label>
           <DateField name="due" label="Due date" />
-          <button>Add milestone</button>
+          <SubmitButton>Add milestone</SubmitButton>
         </form>
       )}
       {!milestones.data?.length && (

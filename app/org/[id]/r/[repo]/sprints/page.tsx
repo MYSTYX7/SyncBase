@@ -1,3 +1,4 @@
+import SubmitButton from "@/app/submit-button";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -115,7 +116,7 @@ export default async function Sprints({ params, searchParams }: Props) {
             <label className="field full"><span>Goal</span>
               <input name="goal" maxLength={200} placeholder="What should be true when it ends?" />
             </label>
-            <div className="full"><button>Create sprint</button></div>
+            <div className="full"><SubmitButton>Create sprint</SubmitButton></div>
           </form>
         </details>
       )}
@@ -130,10 +131,10 @@ export default async function Sprints({ params, searchParams }: Props) {
             <div className="row">
               <h2 className="who">{s.name} <span className={`tag state-${s.state}`}>{s.state}</span></h2>
               <span className="muted">{s.start} to {s.finish}</span>
-              {ok && s.state === "planned" && <form action={startSprint.bind(null, id, repo, s.id)}><button>Start sprint</button></form>}
+              {ok && s.state === "planned" && <form action={startSprint.bind(null, id, repo, s.id)}><SubmitButton>Start sprint</SubmitButton></form>}
               {ok && s.state === "active" && (
                 <form action={completeSprint.bind(null, id, repo, s.id)}>
-                  <ConfirmButton message={`Complete ${s.name}? Unfinished items return to the backlog.`}>Complete sprint</ConfirmButton>
+                  <ConfirmButton danger={false} message={`Complete ${s.name}? Unfinished items return to the backlog.`}>Complete sprint</ConfirmButton>
                 </form>
               )}
               {ok && s.state === "planned" && (

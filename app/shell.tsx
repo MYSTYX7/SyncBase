@@ -33,6 +33,8 @@ export default function Shell({ orgId, orgName, repos, children }: {
     <>
       <header className="top">
         <i className="logo" />
+        <strong>BuildWise</strong>
+        <em>/</em>
         <Link href="/" title="Switch organization">{orgName}</Link>
         {repo && (
           <>

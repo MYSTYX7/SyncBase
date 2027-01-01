@@ -14,7 +14,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const { m } = await searchParams;
   return (
     <form action={sendLink} className="plain">
-      <h1>Sign in</h1>
+      <h1>Sign in to BuildWise</h1>
       <input name="email" type="email" placeholder="you@company.com" required />{" "}
       <button>Email me a login link</button>
       <p>{m}</p>

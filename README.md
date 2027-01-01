@@ -1,18 +1,36 @@
-# Project Sync: setup
+# BuildWise
 
-1. **Supabase:** create a project, run `schema.sql`, then `002_features.sql` and `003_repo_features.sql` , `004_planning.sql` and `005_updates.sql`, in the SQL editor. Under Authentication > URL Configuration, add `http://localhost:3000/auth/callback` as a redirect URL.
-2. **Webhook tunnel:** GitHub cannot reach localhost. Create a channel at https://smee.io and run
-   `npx smee-client --url <channel-url> --target http://localhost:3000/api/github/webhook`
-   (testing only; do not send real private code through it).
-3. **GitHub App** (GitHub > Settings > Developer settings > GitHub Apps > New):
-   - Callback URL: `http://localhost:3000/api/github/callback`
-   - Webhook URL: your smee channel. Set a long random webhook secret.
-   - Repository permissions: Contents (read), Pull requests (read), Issues (read and write)
-   - Subscribe to events: Push, Pull request, Issue comment
-   - Generate a client secret, and a private key saved as `github-app.pem` in the project folder.
-4. Copy `.env.example` to `.env.local` and fill it in. Never commit this file.
-5. `npm install`, then `npm run dev`.
+Project management for small startups that connects engineers and product managers. Work status comes straight from GitHub, and product feedback goes back to where engineers already work.
 
-Supabase's built-in email sender allows only a few messages and is meant for testing. Add your own SMTP provider before inviting real users.
+## How it works
 
-Invites are not emailed: tell your teammate to sign in with the invited address.
+1. A product manager adds a feature, which gets a number such as `F-12`.
+2. Engineers mention that number in a branch name, commit message or pull request title.
+3. The feature moves across the board on its own: **To do → In progress → In review → Done**.
+4. Comments and change requests are posted to a GitHub issue, and replies appear in BuildWise.
+
+## Features
+
+- Organizations with team invites and roles: Admin, PM, Engineer, Viewer
+- Public and private repositories through a GitHub App, each with its own board
+- Import of recent commits and pull requests when a repository is connected
+- Live updates from GitHub webhooks
+- Feature board with priority, owner, due date, and overdue and inactivity flags
+- Discussion on each feature, with **Request changes** and **Mark as done**
+- Updates feed, recent activity and a commit calendar
+
+## Tech stack
+
+- Next.js and TypeScript
+- Supabase (Postgres, authentication, row level security)
+- GitHub App (OAuth, webhooks, issues)
+
+## Roadmap
+
+- [ ] Team management: remove members, change roles, disconnect repositories
+- [ ] Timeline view
+- [ ] Unread badges and email alerts
+- [ ] Milestones
+- [ ] Work types, subtasks, search and filters
+- [ ] Sprints, dependencies and reports
+- [ ] Windows desktop app

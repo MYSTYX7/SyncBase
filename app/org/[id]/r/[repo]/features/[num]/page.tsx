@@ -100,7 +100,7 @@ async function addComment(orgId: string, repo: string, num: number, form: FormDa
   let failed = false;
   try {
     // Only the name part of the email: the repository may be public.
-    await sendToGitHub(orgId, num, `**${user.email?.split("@")[0]}** (via Project Sync):\n\n${body}`);
+    await sendToGitHub(orgId, num, `**${user.email?.split("@")[0]}** (via BuildWise):\n\n${body}`);
   } catch (e) {
     console.error(e);
     failed = true;

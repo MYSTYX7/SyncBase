@@ -2,6 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { adminDb, userDb } from "@/lib/db";
 import { hasRole } from "@/lib/roles";
+import { dateIn, featureStatus } from "@/lib/feature-status";
 
 async function createFeature(orgId: string, repo: string, form: FormData) {
   "use server";
@@ -34,16 +35,12 @@ export default async function Board({ params }: { params: Promise<{ id: string; 
       .order("committed_at", { ascending: false }).limit(1000),
   ]);
 
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const today = dateIn(new Date());
   const cards = (features.data ?? []).map((f) => {
     const ref = `F-${f.num}`;
     const states = (prs.data ?? []).filter((p) => p.feature_ref === ref).map((p) => p.state);
     const last = commits.data?.find((c) => c.feature_ref === ref)?.committed_at;
-    const status = f.rework ? "In progress"
-      : f.done ? "Done"
-      : states.includes("open") ? "In review"
-      : states.includes("merged") ? "Done"
-      : last || states.length ? "In progress" : "To do";
+    const status = featureStatus(f, states, !!last);
     const stale = status !== "Done" && last && Date.now() - Date.parse(last) > 3 * 86400000;
     const overdue = status !== "Done" && !!f.due && f.due < today;
     return { ...f, ref, status, stale, overdue };

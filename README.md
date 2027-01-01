@@ -13,6 +13,8 @@ Project management for small startups that connects engineers and product manage
 
 - Sign in with GitHub, Google or an email link
 - Light and dark themes
+- Team management: change roles, remove members, cancel invites, disconnect repositories
+- Timeline of each repository's features, with start and due dates
 - Organizations with team invites and roles: Admin, PM, Engineer, Viewer
 - Public and private repositories through a GitHub App, each with its own board
 - Import of recent commits and pull requests when a repository is connected
@@ -29,8 +31,6 @@ Project management for small startups that connects engineers and product manage
 
 ## Roadmap
 
-- [ ] Team management: remove members, change roles, disconnect repositories
-- [ ] Timeline view
 - [ ] Unread badges and email alerts
 - [ ] Milestones
 - [ ] Work types, subtasks, search and filters

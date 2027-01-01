@@ -28,7 +28,7 @@ async function sendToGitHub(orgId: string, num: number, text: string) {
 async function toggleDone(orgId: string, repo: string, num: number, done: boolean) {
   "use server";
   if (!(await hasRole(orgId, ["admin", "pm"])).ok) throw new Error("Admins and PMs only");
-  const { error } = await adminDb().from("features").update(done ? { done, rework: false } : { done })
+  const { error } = await adminDb().from("features").update(done ? { done, rework: false, done_at: new Date().toISOString() } : { done, done_at: null })
     .eq("org_id", orgId).eq("num", num);
   if (error) throw new Error(error.message);
   revalidatePath(`/org/${orgId}/r/${repo}/features`, "layout");
@@ -43,6 +43,7 @@ async function savePlan(orgId: string, repo: string, num: number, form: FormData
     priority: String(form.get("priority")),
     owner: String(form.get("owner")) || null,
     due: String(form.get("due")) || null,
+    start: String(form.get("start")) || null,
   }).eq("org_id", orgId).eq("num", num);
   if (error) throw new Error(error.message);
   revalidatePath(`/org/${orgId}/r/${repo}/features`, "layout");
@@ -142,7 +143,7 @@ export default async function Feature({ params, searchParams }: Props) {
       {f.rework && <p className="warn">Changes requested. Waiting for an updated pull request.</p>}
       {canClose && (
         <form action={savePlan.bind(null, id, repo, n)} className="card"
-          key={[f.title, f.description, f.priority, f.owner, f.due].join("|")}>
+          key={[f.title, f.description, f.priority, f.owner, f.start, f.due].join("|")}>
           <input name="title" defaultValue={f.title} maxLength={120} required />{" "}
           <select name="priority" defaultValue={f.priority}>
             <option value="low">Low</option>
@@ -153,7 +154,8 @@ export default async function Feature({ params, searchParams }: Props) {
             <option value="">No owner</option>
             {members?.map((x) => <option key={x.email}>{x.email}</option>)}
           </select>{" "}
-          <input name="due" type="date" defaultValue={f.due ?? ""} />
+          <label className="inline">Start <input name="start" type="date" defaultValue={f.start ?? ""} /></label>{" "}
+          <label className="inline">Due <input name="due" type="date" defaultValue={f.due ?? ""} /></label>
           <textarea name="description" rows={2} defaultValue={f.description} placeholder="What should it do?" />
           <button>Save</button>
         </form>

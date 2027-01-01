@@ -8,6 +8,7 @@ const icons = {
   overview: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   updates: "M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
   features: "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
+  timeline: "M4 6h9M8 12h11M5 18h7",
   pulls: "M6 8v8M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 0V9a3 3 0 0 0-3-3h-3m0 0 3-3m-3 3 3 3",
   settings: "M4 6h10m4 0h2M4 12h2m4 0h10M4 18h12m4 0h0M16 4v4M8 10v4M18 16v4",
 };
@@ -51,6 +52,7 @@ export default function Shell({ orgId, orgName, repos, children }: {
             {item(base, "overview", "Overview", true)}
             {item(`${base}/updates`, "updates", "Updates")}
             {item(`${base}/features`, "features", "Features")}
+            {item(`${base}/timeline`, "timeline", "Timeline")}
             {item(`${base}/pulls`, "pulls", "Pull requests")}
           </>
         )}

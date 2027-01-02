@@ -36,6 +36,6 @@ export async function alertTeam(o: {
     to,
     f ? `F-${o.num} ${f.title}: ${o.message}`.slice(0, 150) : o.message.slice(0, 150),
     `${o.message}\n\n${process.env.NEXT_PUBLIC_SITE_URL}/org/${o.orgId}/r/${o.repo}/${page}\n\n` +
-      "You can turn these emails off in BuildWise under Settings.",
+      "You can turn these emails off on your BuildWise profile page.",
   );
 }

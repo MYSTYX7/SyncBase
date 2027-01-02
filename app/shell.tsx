@@ -3,11 +3,12 @@ import Link from "next/link";
 import Logo from "./logo";
 import { useEffect, useState } from "react";
 import { unread } from "./unread";
-import { signOut } from "./actions";
-import SubmitButton from "./submit-button";
+import SearchBox from "./search-box";
+import UserMenu, { type Me } from "./user-menu";
 import { useParams, usePathname } from "next/navigation";
 
 const icons = {
+  home: "M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6",
   repos: "M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zm0 15a2 2 0 0 0 2 2h13v-4",
   overview: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   updates: "M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
@@ -20,8 +21,8 @@ const icons = {
   settings: "M4 6h10m4 0h2M4 12h2m4 0h10M4 18h12m4 0h0M16 4v4M8 10v4M18 16v4",
 };
 
-export default function Shell({ orgId, orgName, repos, children }: {
-  orgId: string; orgName: string; repos: { id: string; name: string }[]; children: React.ReactNode;
+export default function Shell({ orgId, orgName, repos, me, children }: {
+  orgId: string; orgName: string; repos: { id: string; name: string }[]; me: Me; children: React.ReactNode;
 }) {
   const path = usePathname();
   const { repo } = useParams<{ repo?: string }>();
@@ -63,10 +64,11 @@ export default function Shell({ orgId, orgName, repos, children }: {
             <Link href={base}>{repos.find((r) => r.id === repo)?.name}</Link>
           </>
         )}
-        <form action={signOut} className="signout"><SubmitButton className="ghost">Sign out</SubmitButton></form>
+        <div className="top-end"><SearchBox orgId={orgId} /><UserMenu orgId={orgId} me={me} /></div>
       </header>
       <nav className="rail">
-        {item(org, "repos", "Repositories", true, total)}
+        {item(org, "home", "Home", true)}
+        {item(`${org}/repos`, "repos", "Repositories", true, total)}
         {repo && (
           <>
             <hr />

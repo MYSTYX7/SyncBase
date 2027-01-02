@@ -1,4 +1,5 @@
 import SubmitButton from "@/app/submit-button";
+import { userToken } from "@/lib/account";
 import Link from "next/link";
 import DateField from "@/app/date-field";
 import { loadWork, priorities, types } from "@/lib/work";
@@ -16,7 +17,9 @@ import { createComment, createIssue, repoToken } from "@/lib/github";
 const writers = ["admin", "pm", "engineer"];
 
 // Posts to the feature's GitHub issue, creating the issue on the first comment.
-async function sendToGitHub(orgId: string, num: number, text: string) {
+// Posts under the person's own GitHub account when they connected one, otherwise as the app.
+// The hidden marker stops the webhook from importing our own comment as a reply.
+async function sendToGitHub(orgId: string, num: number, userId: string, who: string, body: string) {
   const db = adminDb();
   const { data: f } = await db.from("features").select().eq("org_id", orgId).eq("num", num).single();
   const { data: r } = await db.from("repositories").select()
@@ -29,7 +32,16 @@ async function sendToGitHub(orgId: string, num: number, text: string) {
       .eq("org_id", orgId).eq("num", num);
     if (error) throw new Error(error.message);
   }
-  await createComment(token, r.full_name, issue, text);
+  const own = await userToken(userId);
+  if (own) {
+    try {
+      await createComment(own, r.full_name, issue, `${body}\n\n<!-- buildwise -->`);
+      return;
+    } catch (e) {
+      console.error(e); // no access to this repository: fall back to the app
+    }
+  }
+  await createComment(token, r.full_name, issue, `**${who}** (via BuildWise):\n\n${body}`);
 }
 
 async function toggleDone(orgId: string, repo: string, num: number, done: boolean) {
@@ -133,7 +145,7 @@ async function addComment(orgId: string, repo: string, num: number, form: FormDa
   let failed = false;
   try {
     // Only the name part of the email: the repository may be public.
-    await sendToGitHub(orgId, num, `**${user.email?.split("@")[0]}** (via BuildWise):\n\n${body}`);
+    await sendToGitHub(orgId, num, user.id, user.email?.split("@")[0] ?? "Someone", body);
   } catch (e) {
     console.error(e);
     failed = true;

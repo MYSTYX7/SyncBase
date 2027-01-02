@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { adminDb, requireAdmin, requireUser } from "@/lib/db";
+import { adminDb, requireAdmin } from "@/lib/db";
 import { sendMail } from "@/lib/mail";
 
 const roles = ["admin", "pm", "engineer", "viewer"];
@@ -90,14 +90,5 @@ export async function disconnectRepo(orgId: string, githubId: number) {
   const { error } = await adminDb().from("repositories").delete().eq("org_id", orgId).eq("github_id", githubId);
   if (error) throw new Error(error.message);
   revalidatePath(`/org/${orgId}`, "layout");
-  redirect(`/org/${orgId}?m=${encodeURIComponent("Repository removed.")}`);
-}
-
-// Each member chooses for themselves.
-export async function setAlerts(orgId: string, on: boolean) {
-  const user = await requireUser();
-  const { error } = await adminDb().from("memberships").update({ email_alerts: on })
-    .eq("org_id", orgId).eq("user_id", user.id);
-  if (error) throw new Error(error.message);
-  done(orgId, on ? "Email alerts are on." : "Email alerts are off.");
+  redirect(`/org/${orgId}/repos?m=${encodeURIComponent("Repository removed.")}`);
 }

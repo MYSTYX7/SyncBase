@@ -36,15 +36,32 @@ export default async function Home() {
 
   const { data: orgs } = await (await userDb()).from("organizations").select();
   return (
-    <main className="plain">
+    <main className="plain orgs">
       <Logo />
       <h1>Your organizations</h1>
-      <ul>{orgs?.map((o) => <li key={o.id}><Link href={`/org/${o.id}`}>{o.name}</Link></li>)}</ul>
+      <p className="muted">Choose one to continue, or create a new one.</p>
+      {!!orgs?.length && (
+        <ul>
+          {orgs.map((o) => (
+            <li key={o.id}>
+              <Link href={`/org/${o.id}`}>
+                <span className="avatar">{o.name[0].toUpperCase()}</span><strong>{o.name}</strong><em>→</em>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <form action={createOrg}>
-        <label className="field"><span>Organization name</span><input name="name" placeholder="Acme Labs" maxLength={80} required /></label>
-        <SubmitButton>Create organization</SubmitButton>
+        <label className="field"><span>New organization</span>
+          <span className="inline-field">
+            <input name="name" placeholder="Acme Labs" maxLength={80} required />
+            <SubmitButton>Create</SubmitButton>
+          </span>
+        </label>
       </form>
-      <form action={signOut}><button className="link">Sign out ({user.email})</button></form>
+      <form action={signOut} className="orgs-foot">
+        <span className="muted">{user.email}</span><button className="link">Sign out</button>
+      </form>
     </main>
   );
 }

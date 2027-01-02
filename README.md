@@ -17,6 +17,8 @@ Project management for small startups that connects engineers and product manage
 - Work types (feature, bug, task), story points, subtasks and dependencies
 - Search and filters on the board
 - Sprints, burndown, velocity and other reports
+- Home dashboard: activity calendar, language footprint, pinned repositories and quick search (Ctrl+K)
+- Profile page with GitHub account connection, so comments are posted under your own name
 - Unread badges, email alerts and invitation emails
 - Milestones with progress, shown on the timeline
 - Timeline of each repository's features, with start and due dates

@@ -1,7 +1,7 @@
 import SubmitButton from "@/app/submit-button";
 import ConfirmButton from "@/app/confirm-button";
 import { requireUser, userDb } from "@/lib/db";
-import { cancelInvite, changeRole, invite, removeMember, setAlerts } from "./team";
+import { cancelInvite, changeRole, invite, removeMember } from "./team";
 
 const roleOptions = (
   <>
@@ -24,7 +24,6 @@ export default async function Settings({ params, searchParams }: Props) {
     db.from("invites").select().eq("org_id", id).order("email"),
   ]);
   const isAdmin = members?.some((x) => x.user_id === user.id && x.role === "admin");
-  const alerts = members?.find((x) => x.user_id === user.id)?.email_alerts;
   const admins = members?.filter((x) => x.role === "admin").length;
 
   return (
@@ -93,12 +92,6 @@ export default async function Settings({ params, searchParams }: Props) {
           <SubmitButton>Send invite</SubmitButton>
         </form>
       )}
-
-      <h2>Email alerts</h2>
-      <p className="muted">Comments, change requests, GitHub replies and pull requests. Admins and PMs get all of them; others get those for features they own, and engineers also get change requests on features with no owner.</p>
-      <form action={setAlerts.bind(null, id, !alerts)}>
-        <button className="ghost">{alerts ? "Turn my email alerts off" : "Turn my email alerts on"}</button>
-      </form>
 
     </>
   );

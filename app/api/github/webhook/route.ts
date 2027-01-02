@@ -33,7 +33,8 @@ export async function POST(req: Request) {
     const ids = p.repositories_removed.map((r: { id: number }) => r.id);
     check(await db.from("repositories").delete().eq("installation_id", p.installation.id).in("github_id", ids));
   }
-  const reply = event === "issue_comment" && p.action === "created" && p.comment.user.type !== "Bot";
+  const reply = event === "issue_comment" && p.action === "created" && p.comment.user.type !== "Bot"
+    && !String(p.comment.body).trimEnd().endsWith("<!-- buildwise -->");
   if (event !== "push" && event !== "pull_request" && !reply) return new Response("ok");
 
   const { data: links, error } = await db.from("repositories").select().eq("github_id", p.repository.id);

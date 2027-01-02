@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { adminDb, requireAdmin } from "@/lib/db";
+import { adminDb, requireAdmin, requireUser } from "@/lib/db";
+import { exchange, saveAccount } from "@/lib/account";
 import { importHistory } from "@/lib/import";
 
 // Connects a repository only if the signed-in GitHub user is an admin of it.
@@ -8,6 +9,25 @@ export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   if (!saved || !code || req.nextUrl.searchParams.get("state") !== saved.state) {
     return new NextResponse("Connection expired. Go back and try again.", { status: 400 });
+  }
+  // A person connecting their own GitHub account, from the profile page.
+  if (saved.userId) {
+    const user = await requireUser();
+    let result = "GitHub account connected.";
+    try {
+      if (user.id !== saved.userId) throw new Error("Signed in as someone else");
+      const own = await exchange({ code });
+      if (!own.access_token) throw new Error(own.error ?? "No token");
+      await saveAccount(user.id, own);
+    } catch (e) {
+      console.error(e);
+      result = "Could not connect GitHub. Try again.";
+    }
+    const profile = new URL(`/org/${saved.orgId}/profile`, process.env.NEXT_PUBLIC_SITE_URL);
+    profile.searchParams.set("m", result);
+    const done = NextResponse.redirect(profile);
+    done.cookies.delete("gh");
+    return done;
   }
   await requireAdmin(saved.orgId);
 
@@ -55,7 +75,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const url = new URL(`/org/${saved.orgId}`, process.env.NEXT_PUBLIC_SITE_URL);
+  const url = new URL(`/org/${saved.orgId}/repos`, process.env.NEXT_PUBLIC_SITE_URL);
   url.searchParams.set("m", message);
   const res = NextResponse.redirect(url);
   res.cookies.delete("gh");

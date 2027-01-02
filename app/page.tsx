@@ -22,10 +22,12 @@ export default async function Home() {
   const user = await requireUser();
 
   // Turn any invites for this confirmed email into memberships.
-  if (user.email && user.email_confirmed_at) {
+  if (user.email) {
     const db = adminDb();
     const { data: invites } = await db.from("invites").select().eq("email", user.email);
-    for (const i of invites ?? []) {
+    // Ask Supabase whether the email is confirmed only when there is an invite to accept.
+    const confirmed = invites?.length && (await (await userDb()).auth.getUser()).data.user?.email_confirmed_at;
+    for (const i of (confirmed && invites) || []) {
       await db.from("memberships").upsert(
         { org_id: i.org_id, user_id: user.id, email: user.email, role: i.role },
         { onConflict: "org_id,user_id", ignoreDuplicates: true },

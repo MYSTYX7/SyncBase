@@ -142,16 +142,27 @@ async function addComment(orgId: string, repo: string, num: number, form: FormDa
       body.replace(/^Changes requested: /, "").slice(0, 500)}`,
   }));
   const path = `/org/${orgId}/r/${repo}/features/${num}`;
-  let failed = false;
-  try {
-    // Only the name part of the email: the repository may be public.
-    await sendToGitHub(orgId, num, user.id, user.email?.split("@")[0] ?? "Someone", body);
-  } catch (e) {
-    console.error(e);
-    failed = true;
-  }
+  // Only the name part of the email: the repository may be public.
+  const who = user.email?.split("@")[0] ?? "Someone";
+  const send = async () => {
+    try {
+      await sendToGitHub(orgId, num, user.id, who, body);
+    } catch (e) {
+      console.error(e);
+      await adminDb().from("events").insert({
+        org_id: orgId, github_id: Number(repo), key: `unsent-${Date.now()}`, feature_num: num,
+        message: `A comment by ${who} on F-${num} was saved but not sent to GitHub`,
+      });
+    }
+  };
+  // The first comment creates the GitHub issue, so wait for it to avoid creating two.
+  // Later comments are sent after the page has responded.
+  const { data: f } = await adminDb().from("features").select("issue_number")
+    .eq("org_id", orgId).eq("num", num).single();
+  if (f?.issue_number) after(send);
+  else await send();
   revalidatePath(path);
-  redirect(failed ? `${path}?m=Comment saved here, but not sent to GitHub. Check the terminal.` : path);
+  redirect(path);
 }
 
 type Props = {
@@ -167,22 +178,22 @@ export default async function Feature({ params, searchParams }: Props) {
   const { data: f } = await db.from("features").select().eq("org_id", id).eq("num", n).eq("github_id", repo).maybeSingle();
   if (!f) notFound();
   const ref = `F-${n}`;
-  const { data: members } = await db.from("memberships").select("email").eq("org_id", id);
-  const { data: milestones } = await db.from("milestones").select().eq("org_id", id).eq("github_id", repo).order("id");
-  const [{ ok }, { ok: canClose }, prs, commits, comments] = await Promise.all([
+  const [
+    { ok }, { ok: canClose }, prs, commits, comments,
+    work, { data: subtasks }, { data: deps }, { data: sprints }, { data: members }, { data: milestones },
+  ] = await Promise.all([
     hasRole(id, writers),
     hasRole(id, ["admin", "pm"]),
     db.from("pull_requests").select().eq("org_id", id).eq("github_id", repo).eq("feature_ref", ref),
     db.from("commits").select().eq("org_id", id).eq("github_id", repo).eq("feature_ref", ref)
       .order("committed_at", { ascending: false }).limit(30),
     db.from("comments").select().eq("org_id", id).eq("feature_num", n).order("created_at"),
-  ]);
-
-  const [work, { data: subtasks }, { data: deps }, { data: sprints }] = await Promise.all([
     loadWork(id, repo),
     db.from("subtasks").select().eq("org_id", id).eq("feature_num", n).order("id"),
     db.from("dependencies").select().eq("org_id", id).eq("feature_num", n),
     db.from("sprints").select("id, name, state").eq("org_id", id).eq("github_id", repo).order("start"),
+    db.from("memberships").select("email").eq("org_id", id),
+    db.from("milestones").select().eq("org_id", id).eq("github_id", repo).order("id"),
   ]);
   const item = work.find((x) => x.num === n)!;
   const blockers = work.filter((x) => deps?.some((d) => d.blocker_num === x.num));

@@ -18,8 +18,8 @@ export async function proxy(req: NextRequest) {
       },
     },
   );
-  await db.auth.getUser();
+  await db.auth.getClaims(); // refreshes an expired session
   return res;
 }
 
-export const config = { matcher: ["/((?!_next|api/github/webhook|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next|api/github/webhook|favicon.ico|.*\\.(?:png|jpg|svg|ico)$).*)"] };

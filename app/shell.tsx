@@ -2,7 +2,6 @@
 import Link from "next/link";
 import Logo from "./logo";
 import { useEffect, useState } from "react";
-import { unread } from "./unread";
 import SearchBox from "./search-box";
 import UserMenu, { type Me } from "./user-menu";
 import { useParams, usePathname } from "next/navigation";
@@ -33,7 +32,10 @@ export default function Shell({ orgId, orgName, repos, me, children }: {
   // Refresh on every page change and once a minute. Opening Updates marks them read.
   useEffect(() => {
     let current = true;
-    const load = (mark?: string) => unread(orgId, mark).then((c) => current && setCounts(c)).catch(() => {});
+    const load = (markRepo?: string) =>
+      fetch("/api/unread", { method: "POST", body: JSON.stringify({ orgId, markRepo }) })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((c) => current && setCounts(c)).catch(() => {});
     load(path.endsWith("/updates") ? repo : undefined);
     const timer = setInterval(() => document.hidden || load(), 60000);
     return () => { current = false; clearInterval(timer); };

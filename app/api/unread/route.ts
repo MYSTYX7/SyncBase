@@ -1,10 +1,12 @@
-"use server";
-import { adminDb, requireUser, userDb } from "@/lib/db";
+import { adminDb, currentUser, userDb } from "@/lib/db";
 
 // Counts updates from others since the last visit, per repository.
 // Pass a repository to mark its updates as read first.
-export async function unread(orgId: string, markRepo?: string) {
-  const user = await requireUser();
+// A route rather than a server action: actions run one at a time and would delay the user's clicks.
+export async function POST(req: Request) {
+  const user = await currentUser();
+  if (!user) return new Response(null, { status: 401 });
+  const { orgId, markRepo } = (await req.json()) as { orgId: string; markRepo?: string };
   const db = await userDb(); // row level security limits this to the user's organizations
   if (markRepo) {
     const { data: repo } = await db.from("repositories").select("github_id")
@@ -30,5 +32,5 @@ export async function unread(orgId: string, markRepo?: string) {
       counts[e.github_id] = (counts[e.github_id] ?? 0) + 1;
     }
   }
-  return counts;
+  return Response.json(counts);
 }

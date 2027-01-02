@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 import { adminDb } from "@/lib/db";
 
@@ -47,11 +48,11 @@ export async function saveAccount(userId: string, token: Token) {
 }
 
 // The public details only. Call with the signed-in user's own id.
-export async function getAccount(userId: string) {
+export const getAccount = cache(async (userId: string) => {
   const { data } = await adminDb().from("github_accounts").select("login, name, avatar_url")
     .eq("user_id", userId).maybeSingle();
   return data as { login: string; name: string | null; avatar_url: string | null } | null;
-}
+});
 
 // A working token for this user, or null if they have not connected or it can no longer be renewed.
 export async function userToken(userId: string): Promise<string | null> {

@@ -17,8 +17,10 @@ async function saveName(orgId: string, form: FormData) {
   "use server";
   await requireUser();
   const full_name = String(form.get("name")).trim().slice(0, 80);
-  const { error } = await (await userDb()).auth.updateUser({ data: { full_name } });
+  const db = await userDb();
+  const { error } = await db.auth.updateUser({ data: { full_name } });
   if (error) throw new Error(error.message);
+  await db.auth.refreshSession(); // puts the new name into the session token
   back(orgId, "Profile saved.");
 }
 

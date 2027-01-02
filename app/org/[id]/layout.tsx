@@ -8,11 +8,13 @@ export default async function OrgLayout({ children, params }: {
 }) {
   const { id } = await params;
   const user = await requireUser();
-  const github = await getAccount(user.id);
   const db = await userDb();
-  const { data: org } = await db.from("organizations").select().eq("id", id).maybeSingle();
+  const [github, { data: org }, { data: repos }] = await Promise.all([
+    getAccount(user.id),
+    db.from("organizations").select().eq("id", id).maybeSingle(),
+    db.from("repositories").select("github_id, full_name").eq("org_id", id),
+  ]);
   if (!org) notFound();
-  const { data: repos } = await db.from("repositories").select("github_id, full_name").eq("org_id", id);
   return (
     <Shell orgId={id} orgName={org.name}
       me={{

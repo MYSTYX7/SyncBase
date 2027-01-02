@@ -6,12 +6,12 @@ export default async function Updates({ params }: { params: Promise<{ id: string
   const { id, repo } = await params;
   const db = await userDb();
   const user = await requireUser();
-  const { data: seen } = await db.from("seen").select("seen_at")
-    .eq("org_id", id).eq("github_id", repo).eq("user_id", user.id).maybeSingle();
+  const [{ data: seen }, { data }] = await Promise.all([
+    db.from("seen").select("seen_at").eq("org_id", id).eq("github_id", repo).eq("user_id", user.id).maybeSingle(),
+    db.from("events").select().eq("org_id", id).eq("github_id", repo)
+      .order("created_at", { ascending: false }).limit(50),
+  ]);
   const since = seen ? Date.parse(seen.seen_at) : Date.now() - 7 * 86400000;
-  const { data } = await db.from("events").select()
-    .eq("org_id", id).eq("github_id", repo)
-    .order("created_at", { ascending: false }).limit(50);
   return (
     <>
       <h1>Updates</h1>

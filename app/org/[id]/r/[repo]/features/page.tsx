@@ -1,6 +1,8 @@
 import SubmitButton from "@/app/submit-button";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { pushIssue } from "@/lib/sync";
 import FilterForm from "@/app/filter-form";
 import DialogButton from "@/app/dialog-button";
 import { addFeature } from "@/lib/new-feature";
@@ -10,13 +12,15 @@ import { loadWork, priorities, statuses, types } from "@/lib/work";
 
 async function createFeature(orgId: string, repo: string, form: FormData) {
   "use server";
-  if (!(await hasRole(orgId, ["admin", "pm"])).ok) throw new Error("Admins and PMs only");
-  await addFeature(orgId, repo, {
+  const { user, ok } = await hasRole(orgId, ["admin", "pm"]);
+  if (!ok) throw new Error("Admins and PMs only");
+  const num = await addFeature(orgId, repo, {
     title: String(form.get("title")).trim(),
     description: String(form.get("description")).trim(),
     type: String(form.get("type")),
     priority: String(form.get("priority")),
-  });
+  }, user.email);
+  after(() => pushIssue(orgId, num, ["title", "body"]));
   revalidatePath(`/org/${orgId}/r/${repo}/features`);
 }
 
@@ -182,6 +186,8 @@ export default async function Board({ params, searchParams }: Props) {
                   </div>
                   {c.blockers.length > 0 && <div className="warn">Blocked by {c.blockers.join(", ")}</div>}
                   {c.rework && <div className="warn">Changes requested</div>}
+                  {c.ciFailed && <div className="warn">Checks failed</div>}
+                  {c.reviewChanges && <div className="warn">Review asked for changes</div>}
                   {c.overdue && <div className="warn">Overdue</div>}
                   {c.stale && <div className="muted">No commits for 3+ days</div>}
                 </Link>

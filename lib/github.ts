@@ -3,11 +3,12 @@ import { readFileSync } from "fs";
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
-async function call(path: string, token: string, body: object) {
+async function call(path: string, token: string, body?: object, method = body ? "POST" : "GET") {
   const res = await fetch(`https://api.github.com${path}`, {
-    method: "POST",
+    method,
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
-    body: JSON.stringify(body),
+    body: body && JSON.stringify(body),
+    cache: "no-store",
   });
   if (!res.ok) throw new Error(`GitHub ${res.status} on ${path}: ${await res.text()}`);
   return res.json();
@@ -34,3 +35,11 @@ export const createIssue = (token: string, repo: string, title: string, body: st
 
 export const createComment = (token: string, repo: string, issue: number, body: string) =>
   call(`/repos/${repo}/issues/${issue}/comments`, token, { body });
+
+export const updateIssue = (token: string, repo: string, issue: number, fields: object) =>
+  call(`/repos/${repo}/issues/${issue}`, token, fields, "PATCH");
+
+export const openIssues = (token: string, repo: string) =>
+  call(`/repos/${repo}/issues?state=open&per_page=100`, token) as Promise<{
+    number: number; title: string; body: string | null; labels: { name: string }[]; pull_request?: object;
+  }[]>;

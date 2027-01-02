@@ -37,7 +37,7 @@ export async function importHistory(gh: Gh, orgId: string, repoId: number, fullN
   if (prs.length) {
     const { error } = await db.from("pull_requests").upsert(prs.map((p) => ({
       org_id: orgId, github_id: repoId, number: p.number, title: p.title, summary: p.body,
-      state: p.merged_at ? "merged" : p.state, branch: p.head.ref,
+      state: p.merged_at ? "merged" : p.state, branch: p.head.ref, head_sha: p.head.sha,
       feature_ref: featureRef(p.head.ref, p.title),
     })));
     if (error) throw new Error(error.message);

@@ -24,6 +24,10 @@ Project management for small startups that connects engineers and product manage
 - Releases with a changelog, a Now / Next / Later roadmap and an optional read-only public link
 - Drag-and-drop backlog, labels and saved board views
 - Command menu (Ctrl+K) to jump anywhere or create work
+- @mentions, watching, change history and file attachments on work items
+- Spec pages that work items link to
+- Optional two-way sync between work items and GitHub issues
+- CI check and pull request review status on the board and pull requests
 - Milestones with progress, shown on the timeline
 - Timeline of each repository's features, with start and due dates
 - Organizations with team invites and roles: Admin, PM, Engineer, Viewer

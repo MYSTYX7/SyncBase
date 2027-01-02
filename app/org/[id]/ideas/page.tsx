@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { pushIssue } from "@/lib/sync";
 import ConfirmButton from "@/app/confirm-button";
 import DialogButton from "@/app/dialog-button";
 import SubmitButton from "@/app/submit-button";
@@ -66,14 +68,15 @@ async function removeIdea(orgId: string, idea: number) {
 }
 async function promote(orgId: string, idea: number, form: FormData) {
   "use server";
-  await allow(orgId, leads);
+  const user = await allow(orgId, leads);
   const db = adminDb();
   const { data: i } = await db.from("ideas").select().eq("org_id", orgId).eq("id", idea).single();
   if (!i || i.feature_num) return;
   const repo = Number(form.get("repo"));
   const num = await addFeature(orgId, repo, {
     title: i.title, description: i.description, type: String(form.get("type")),
-  });
+  }, user.email);
+  after(() => pushIssue(orgId, num, ["title", "body"]));
   const { error } = await db.from("ideas").update({ status: "planned", github_id: repo, feature_num: num })
     .eq("org_id", orgId).eq("id", idea);
   done(orgId, error);

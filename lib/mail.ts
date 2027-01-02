@@ -15,20 +15,22 @@ export async function sendMail(to: string[], subject: string, text: string) {
   }
 }
 
-// Emails admins, PMs and the feature's owner, except whoever did it and anyone with alerts off.
+// Emails admins, PMs, the feature's owner, watchers and anyone mentioned, except whoever did it and anyone with alerts off.
 // Change requests with no owner go to the engineers too.
 export async function alertTeam(o: {
   orgId: string; repo: string | number; num: number | null; message: string;
-  actor?: string; rework?: boolean;
+  actor?: string; rework?: boolean; mentioned?: string[];
 }) {
   const db = adminDb();
-  const [{ data: members }, { data: f }] = await Promise.all([
+  const [{ data: members }, { data: f }, { data: watchers }] = await Promise.all([
     db.from("memberships").select("email, role, email_alerts").eq("org_id", o.orgId),
     db.from("features").select("title, owner").eq("org_id", o.orgId).eq("num", o.num ?? 0).maybeSingle(),
+    db.from("watchers").select("email").eq("org_id", o.orgId).eq("feature_num", o.num ?? 0),
   ]);
   const to = (members ?? [])
     .filter((m) => m.email_alerts && m.email !== o.actor)
     .filter((m) => m.role === "admin" || m.role === "pm" || m.email === f?.owner
+      || o.mentioned?.includes(m.email) || watchers?.some((w) => w.email === m.email)
       || (o.rework && !f?.owner && m.role === "engineer"))
     .map((m) => m.email);
   const page = f ? `features/${o.num}` : "updates";

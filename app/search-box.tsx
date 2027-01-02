@@ -33,7 +33,7 @@ export default function SearchBox({ orgId }: { orgId: string }) {
   const commands: { kind: string; label: string; href?: string }[] = [
     { kind: "Create", label: "New idea", href: `${org}/ideas?new=1` },
     ...(repo ? [{ kind: "Create", label: "New work item", href: `${org}/r/${repo}/features?new=1` }] : []),
-    ...(repo ? ["Overview", "Updates", "Board", "Backlog", "Sprints", "Milestones", "Releases", "Roadmap", "Timeline", "Reports", "Pull requests"]
+    ...(repo ? ["Overview", "Updates", "Board", "Specs", "Backlog", "Sprints", "Milestones", "Releases", "Roadmap", "Timeline", "Reports", "Pull requests"]
       .map((label) => page(label, `${org}/r/${repo}${({ Overview: "", Board: "/features", "Pull requests": "/pulls" } as Record<string, string>)[label] ?? `/${label.toLowerCase()}`}`)) : []),
     page("Home", org), page("Repositories", `${org}/repos`), page("Idea inbox", `${org}/ideas`),
     page("Settings", `${org}/settings`), page("Your profile", `${org}/profile`),

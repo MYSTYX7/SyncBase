@@ -68,9 +68,19 @@ async function savePlan(orgId: string, repo: string, num: number, form: FormData
       .eq("org_id", orgId).eq("github_id", repo).eq("id", sprint).maybeSingle();
     if (!data) throw new Error("Unknown sprint");
   }
+  const release = Number(form.get("release")) || null;
+  if (release) {
+    const { data } = await adminDb().from("releases").select("id")
+      .eq("org_id", orgId).eq("github_id", repo).eq("id", release).maybeSingle();
+    if (!data) throw new Error("Unknown release");
+  }
+  const labels = [...new Set(String(form.get("labels") ?? "").split(",")
+    .map((l) => l.trim().toLowerCase().slice(0, 24)).filter(Boolean))].slice(0, 6);
   const points = String(form.get("points") ?? "").trim();
   const { error } = await adminDb().from("features").update({
     sprint_id: sprint,
+    release_id: release,
+    labels,
     points: points ? Number(points) : null,
     type: String(form.get("type")),
     milestone_id: milestone,
@@ -180,7 +190,7 @@ export default async function Feature({ params, searchParams }: Props) {
   const ref = `F-${n}`;
   const [
     { ok }, { ok: canClose }, prs, commits, comments,
-    work, { data: subtasks }, { data: deps }, { data: sprints }, { data: members }, { data: milestones },
+    work, { data: subtasks }, { data: deps }, { data: sprints }, { data: members }, { data: milestones }, { data: releases },
   ] = await Promise.all([
     hasRole(id, writers),
     hasRole(id, ["admin", "pm"]),
@@ -194,6 +204,7 @@ export default async function Feature({ params, searchParams }: Props) {
     db.from("sprints").select("id, name, state").eq("org_id", id).eq("github_id", repo).order("start"),
     db.from("memberships").select("email").eq("org_id", id),
     db.from("milestones").select().eq("org_id", id).eq("github_id", repo).order("id"),
+    db.from("releases").select("id, version").eq("org_id", id).eq("github_id", repo).order("created_at"),
   ]);
   const item = work.find((x) => x.num === n)!;
   const blockers = work.filter((x) => deps?.some((d) => d.blocker_num === x.num));
@@ -211,6 +222,7 @@ export default async function Feature({ params, searchParams }: Props) {
           <p className="meta">
             <span className={`tag type-${f.type}`}>{types[f.type as keyof typeof types]}</span>
             <span className="tag">{item.status}</span>
+            {(f.labels as string[] | undefined)?.map((l) => <span className="tag label" key={l}>{l}</span>)}
             <span className="muted">Put {ref} in the branch name or commit message.</span>
           </p>
         </div>
@@ -340,7 +352,7 @@ export default async function Feature({ params, searchParams }: Props) {
         <aside>
           {canClose ? (
             <form action={savePlan.bind(null, id, repo, n)} className="panel side"
-              key={[f.title, f.description, f.type, f.priority, f.owner, f.points, f.sprint_id, f.start, f.due, f.milestone_id].join("|")}>
+              key={[f.title, f.description, f.type, f.priority, f.owner, f.points, f.sprint_id, f.start, f.due, f.milestone_id, f.release_id, f.labels?.join()].join("|")}>
               <h2>Details</h2>
               <label className="field"><span>Title</span><input name="title" defaultValue={f.title} maxLength={120} required /></label>
               <label className="field"><span>Description</span><textarea name="description" rows={4} defaultValue={f.description} /></label>
@@ -379,6 +391,15 @@ export default async function Feature({ params, searchParams }: Props) {
                   <option value="">No milestone</option>
                   {milestones?.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
                 </select>
+              </label>
+              <label className="field"><span>Release</span>
+                <select name="release" defaultValue={f.release_id ?? ""}>
+                  <option value="">Not in a release</option>
+                  {releases?.map((x) => <option key={x.id} value={x.id}>{x.version}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>Labels (comma separated)</span>
+                <input name="labels" defaultValue={f.labels?.join(", ")} placeholder="billing, mobile" />
               </label>
               <div className="pair">
                 <DateField name="start" label="Start date" defaultValue={f.start ?? ""} />

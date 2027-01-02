@@ -1,4 +1,4 @@
-import { userDb } from "@/lib/db";
+import { adminDb, userDb } from "@/lib/db";
 import { dateIn, featureStatus } from "@/lib/feature-status";
 
 export const types = { feature: "Feature", bug: "Bug", task: "Task" } as const;
@@ -6,10 +6,12 @@ export const priorities = { low: "Low", medium: "Medium", high: "High" } as cons
 export const statuses = ["To do", "In progress", "In review", "Done"];
 
 // Every work item of a repository with its status, finish date and open blockers.
-export async function loadWork(orgId: string, repo: string) {
-  const db = await userDb();
+// Signed-in pages read as the user; the shared roadmap passes its own client.
+export async function loadWork(orgId: string, repo: string | number, client?: Awaited<ReturnType<typeof userDb>> | ReturnType<typeof adminDb>) {
+  const db = (client ?? await userDb()) as Awaited<ReturnType<typeof userDb>>;
   const [features, prs, commits, deps, subtasks] = await Promise.all([
-    db.from("features").select().eq("org_id", orgId).eq("github_id", repo).order("num"),
+    db.from("features").select().eq("org_id", orgId).eq("github_id", repo)
+      .order("rank", { nullsFirst: false }).order("num"),
     db.from("pull_requests").select("feature_ref, state").eq("org_id", orgId).eq("github_id", repo),
     db.from("commits").select("feature_ref, committed_at").eq("org_id", orgId).eq("github_id", repo)
       .order("committed_at", { ascending: false }).limit(1000),

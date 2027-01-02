@@ -20,6 +20,10 @@ Project management for small startups that connects engineers and product manage
 - Home dashboard: activity calendar, language footprint, pinned repositories and quick search (Ctrl+K)
 - Profile page with GitHub account connection, so comments are posted under your own name
 - Unread badges, email alerts and invitation emails
+- Idea inbox with voting and impact/effort scoring; one click turns an idea into a work item
+- Releases with a changelog, a Now / Next / Later roadmap and an optional read-only public link
+- Drag-and-drop backlog, labels and saved board views
+- Command menu (Ctrl+K) to jump anywhere or create work
 - Milestones with progress, shown on the timeline
 - Timeline of each repository's features, with start and due dates
 - Organizations with team invites and roles: Admin, PM, Engineer, Viewer

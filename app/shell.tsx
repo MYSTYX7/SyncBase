@@ -16,6 +16,10 @@ const icons = {
   sprints: "M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4",
   reports: "M4 20V4m0 16h16M8 16v-4m4 4V8m4 8v-6",
   timeline: "M4 6h9M8 12h11M5 18h7",
+  ideas: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
+  backlog: "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1",
+  releases: "M20 13l-7 7-9-9V4h7zM8 8h.01",
+  roadmap: "M9 20l-6-3V4l6 3 6-3 6 3v13l-6-3zM9 7v13M15 4v13",
   pulls: "M6 8v8M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 0V9a3 3 0 0 0-3-3h-3m0 0 3-3m-3 3 3 3",
   settings: "M4 6h10m4 0h2M4 12h2m4 0h10M4 18h12m4 0h0M16 4v4M8 10v4M18 16v4",
 };
@@ -71,14 +75,18 @@ export default function Shell({ orgId, orgName, repos, me, children }: {
       <nav className="rail">
         {item(org, "home", "Home", true)}
         {item(`${org}/repos`, "repos", "Repositories", true, total)}
+        {item(`${org}/ideas`, "ideas", "Idea inbox")}
         {repo && (
           <>
             <hr />
             {item(base, "overview", "Overview", true)}
             {item(`${base}/updates`, "updates", "Updates", false, counts[repo] ?? 0)}
             {item(`${base}/features`, "features", "Board")}
+            {item(`${base}/backlog`, "backlog", "Backlog")}
             {item(`${base}/sprints`, "sprints", "Sprints")}
             {item(`${base}/milestones`, "milestones", "Milestones")}
+            {item(`${base}/releases`, "releases", "Releases")}
+            {item(`${base}/roadmap`, "roadmap", "Roadmap")}
             {item(`${base}/timeline`, "timeline", "Timeline")}
             {item(`${base}/reports`, "reports", "Reports")}
             {item(`${base}/pulls`, "pulls", "Pull requests")}

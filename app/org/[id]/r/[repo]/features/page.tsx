@@ -2,6 +2,8 @@ import SubmitButton from "@/app/submit-button";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import FilterForm from "@/app/filter-form";
+import DialogButton from "@/app/dialog-button";
+import { addFeature } from "@/lib/new-feature";
 import { adminDb, userDb } from "@/lib/db";
 import { hasRole } from "@/lib/roles";
 import { loadWork, priorities, statuses, types } from "@/lib/work";
@@ -9,21 +11,37 @@ import { loadWork, priorities, statuses, types } from "@/lib/work";
 async function createFeature(orgId: string, repo: string, form: FormData) {
   "use server";
   if (!(await hasRole(orgId, ["admin", "pm"])).ok) throw new Error("Admins and PMs only");
-  const db = adminDb();
-  const { data: linked } = await db.from("repositories").select("github_id")
-    .eq("org_id", orgId).eq("github_id", repo).maybeSingle();
-  if (!linked) throw new Error("Repository not connected");
-  const { data: last } = await db.from("features").select("num")
-    .eq("org_id", orgId).order("num", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await db.from("features").insert({
-    org_id: orgId,
-    github_id: linked.github_id,
-    num: (last?.num ?? 0) + 1,
+  await addFeature(orgId, repo, {
     title: String(form.get("title")).trim(),
     description: String(form.get("description")).trim(),
     type: String(form.get("type")),
     priority: String(form.get("priority")),
   });
+  revalidatePath(`/org/${orgId}/r/${repo}/features`);
+}
+
+const keys = ["q", "type", "priority", "owner", "sprint", "label"] as const;
+
+// Saved views are personal: a name for a set of filters.
+async function saveView(orgId: string, repo: string, query: string, form: FormData) {
+  "use server";
+  const { user, ok } = await hasRole(orgId, ["admin", "pm", "engineer", "viewer"]);
+  if (!ok) throw new Error("Members only");
+  const given = new URLSearchParams(query);
+  const clean = new URLSearchParams(keys.flatMap((k) => (given.get(k) ? [[k, given.get(k)!]] : [])));
+  const { error } = await adminDb().from("saved_views").insert({
+    org_id: orgId, github_id: Number(repo), user_id: user.id,
+    name: String(form.get("name")).trim().slice(0, 40), query: clean.toString(),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/org/${orgId}/r/${repo}/features`);
+}
+
+async function removeView(orgId: string, repo: string, view: number) {
+  "use server";
+  const { user } = await hasRole(orgId, []);
+  const { error } = await adminDb().from("saved_views").delete()
+    .eq("org_id", orgId).eq("id", view).eq("user_id", user.id);
   if (error) throw new Error(error.message);
   revalidatePath(`/org/${orgId}/r/${repo}/features`);
 }
@@ -33,25 +51,29 @@ const options = (map: Record<string, string>) =>
 
 type Props = {
   params: Promise<{ id: string; repo: string }>;
-  searchParams: Promise<{ q?: string; type?: string; priority?: string; owner?: string; sprint?: string }>;
+  searchParams: Promise<{ q?: string; type?: string; priority?: string; owner?: string; sprint?: string; label?: string; new?: string }>;
 };
 
 export default async function Board({ params, searchParams }: Props) {
   const { id, repo } = await params;
-  const filter = await searchParams;
+  const { new: fresh, ...filter } = await searchParams;
   const db = await userDb();
-  const [{ ok }, work, members, sprints] = await Promise.all([
+  const [{ ok }, work, members, sprints, views] = await Promise.all([
     hasRole(id, ["admin", "pm"]),
     loadWork(id, repo),
     db.from("memberships").select("email").eq("org_id", id).order("email"),
     db.from("sprints").select("id, name, state").eq("org_id", id).eq("github_id", repo).order("start"),
+    db.from("saved_views").select().eq("org_id", id).eq("github_id", repo).order("name"),
   ]);
+  const labels = [...new Set(work.flatMap((f) => (f.labels ?? []) as string[]))].sort();
+  const current = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
   const q = (filter.q ?? "").trim().toLowerCase();
   const cards = work.filter((f) =>
     (!q || `${f.ref} ${f.title} ${f.description}`.toLowerCase().includes(q)) &&
     (!filter.type || f.type === filter.type) &&
     (!filter.priority || f.priority === filter.priority) &&
     (!filter.owner || f.owner === filter.owner) &&
+    (!filter.label || f.labels?.includes(filter.label)) &&
     (!filter.sprint || String(f.sprint_id) === filter.sprint));
   const filtered = Object.values(filter).some(Boolean);
   const base = `/org/${id}/r/${repo}/features`;
@@ -66,7 +88,7 @@ export default async function Board({ params, searchParams }: Props) {
       </header>
 
       {ok && (
-        <details className="panel create">
+        <details className="panel create" open={fresh === "1"}>
           <summary>New work item</summary>
           <form action={createFeature.bind(null, id, repo)} className="form-grid">
             <label className="field wide"><span>Title</span>
@@ -110,9 +132,34 @@ export default async function Board({ params, searchParams }: Props) {
             {sprints.data?.map((s) => <option key={s.id} value={s.id}>{s.name}{s.state === "active" ? " (active)" : ""}</option>)}
           </select>
         </label>
+        <label className="field"><span>Label</span>
+          <select name="label" defaultValue={filter.label ?? ""}>
+            <option value="">All labels</option>
+            {labels.map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </label>
         <button className="ghost">Search</button>
         {filtered && <Link className="clear" href={base}>Clear</Link>}
       </FilterForm>
+
+      {(!!views.data?.length || filtered) && (
+        <div className="views">
+          {views.data?.map((v) => (
+            <span className={`chip${v.query === current ? " on" : ""}`} key={v.id}>
+              <Link href={`${base}?${v.query}`}>{v.name}</Link>
+              <form action={removeView.bind(null, id, repo, v.id)}><button className="link" aria-label={`Remove view ${v.name}`}>×</button></form>
+            </span>
+          ))}
+          {filtered && !views.data?.some((v) => v.query === current) && (
+            <DialogButton label="Save view" title="Save view" className="ghost">
+              <form action={saveView.bind(null, id, repo, current)}>
+                <label className="field"><span>Name</span><input name="name" maxLength={40} placeholder="My open bugs" required /></label>
+                <footer><SubmitButton>Save</SubmitButton></footer>
+              </form>
+            </DialogButton>
+          )}
+        </div>
+      )}
 
       <div className="grid board">
         {statuses.map((status) => {
@@ -126,6 +173,7 @@ export default async function Board({ params, searchParams }: Props) {
                     <span className="tag ref">{c.ref}</span>
                     <span className={`tag type-${c.type}`}>{types[c.type as keyof typeof types]}</span>
                     <span className={`tag ${c.priority}`}>{c.priority}</span>
+                    {(c.labels as string[] | undefined)?.map((l) => <span className="tag label" key={l}>{l}</span>)}
                   </div>
                   <div className="title">{c.title}</div>
                   <div className="muted">
